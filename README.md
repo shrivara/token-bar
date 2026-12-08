@@ -4,9 +4,13 @@
 <p align="center"><a href="#homebrew">Install</a> · <a href="#using-token-bar">Usage</a> · <a href="#supported-tools">Supported tools</a> · <a href="#pricing-and-privacy">Privacy</a></p>
 
 <p align="center">
-  <img src="docs/screenshot.png" width="425"
-    alt="Token Bar dashboard showing spend, token usage, cache hit rate, and per-model totals">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshot-light.png">
+    <img src="docs/screenshot.png" width="425"
+      alt="Token Bar dashboard showing spend, token usage, cache hit rate, and per-model totals">
+  </picture>
 </p>
+<p align="center"><sub>Dashboard shown with sample data.</sub></p>
 
 Token Bar tracks estimated spend, input and output tokens, and cache hit rate across AI coding tools.
 
