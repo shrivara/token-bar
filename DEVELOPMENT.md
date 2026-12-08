@@ -39,10 +39,10 @@ source-built app at login. After quitting the development build, use
 
 ### App icon
 
-Regenerate the checked-in icon after changing its drawing script:
+Regenerate the checked-in icon and its README preview after changing the drawing script:
 
 ```sh
-./Scripts/generate-app-icon.swift Assets/AppIcon.icns
+./Scripts/generate-app-icon.swift Assets/AppIcon.icns docs/app-icon.png
 ```
 
 CI regenerates the icon on macOS 15 and compares it with the checked-in file.

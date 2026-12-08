@@ -5,11 +5,11 @@ import Foundation
 
 private let canvas: CGFloat = 1024
 
-private func color(_ hex: UInt32, alpha: CGFloat = 1) -> CGColor {
+private func color(_ hex: UInt32) -> CGColor {
     CGColor(red: CGFloat((hex >> 16) & 0xff) / 255,
             green: CGFloat((hex >> 8) & 0xff) / 255,
             blue: CGFloat(hex & 0xff) / 255,
-            alpha: alpha)
+            alpha: 1)
 }
 
 private func render(pixels: Int) throws -> Data {
@@ -38,49 +38,37 @@ private func render(pixels: Int) throws -> Data {
     let tile = CGPath(roundedRect: tileRect, cornerWidth: 196, cornerHeight: 196,
                       transform: nil)
 
-    context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: -18), blur: 28,
-                      color: color(0x70430A, alpha: 0.28))
     context.addPath(tile)
-    context.setFillColor(color(0xF2BF3E))
+    context.setFillColor(color(0x5822C4))
+    context.fillPath()
+
+    // A dashboard card with Sidecut's diagonal edge, drawn entirely as paths.
+    let card = CGMutablePath()
+    card.move(to: CGPoint(x: 236, y: 245))
+    card.addLine(to: CGPoint(x: 776, y: 365))
+    card.addLine(to: CGPoint(x: 776, y: 680))
+    card.addQuadCurve(to: CGPoint(x: 709, y: 747), control: CGPoint(x: 776, y: 747))
+    card.addLine(to: CGPoint(x: 303, y: 747))
+    card.addQuadCurve(to: CGPoint(x: 236, y: 680), control: CGPoint(x: 236, y: 747))
+    card.closeSubpath()
+
+    context.saveGState()
+    context.translateBy(x: 30, y: -29)
+    context.addPath(card)
+    context.setFillColor(color(0x291449))
     context.fillPath()
     context.restoreGState()
-
-    context.saveGState()
-    context.addPath(tile)
-    context.clip()
-    let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                              colors: [color(0xFFD45D), color(0xE9A92B)] as CFArray,
-                              locations: [0, 1])!
-    context.drawLinearGradient(gradient,
-                               start: CGPoint(x: tileRect.minX, y: tileRect.maxY),
-                               end: CGPoint(x: tileRect.maxX, y: tileRect.minY),
-                               options: [])
-    context.restoreGState()
-
-    // Fixed vector letterforms keep the icon byte-reproducible across macOS
-    // versions (system-font rasterization differs between releases).
-    context.setFillColor(color(0x8A5B08))
-
-    let tStem = CGPath(roundedRect: CGRect(x: 184, y: 158, width: 34, height: 116),
-                       cornerWidth: 14, cornerHeight: 14, transform: nil)
-    let tCrossbar = CGPath(roundedRect: CGRect(x: 166, y: 226, width: 76, height: 28),
-                           cornerWidth: 9, cornerHeight: 9, transform: nil)
-    context.addPath(tStem)
-    context.fillPath()
-    context.addPath(tCrossbar)
+    context.addPath(card)
+    context.setFillColor(color(0xFFCF40))
     context.fillPath()
 
-    let bStem = CGPath(roundedRect: CGRect(x: 224, y: 158, width: 31, height: 122),
-                       cornerWidth: 14, cornerHeight: 14, transform: nil)
-    context.addPath(bStem)
-    context.fillPath()
-
-    let bBowl = CGMutablePath()
-    bBowl.addEllipse(in: CGRect(x: 232, y: 158, width: 78, height: 78))
-    bBowl.addEllipse(in: CGRect(x: 254, y: 178, width: 34, height: 38))
-    context.addPath(bBowl)
-    context.drawPath(using: .eoFill)
+    context.setFillColor(color(0x291449))
+    for (index, height) in [CGFloat(94), 155, 224].enumerated() {
+        let rect = CGRect(x: 335 + CGFloat(index) * 120, y: 424, width: 92, height: height)
+        context.addPath(CGPath(roundedRect: rect, cornerWidth: 22, cornerHeight: 22,
+                               transform: nil))
+        context.fillPath()
+    }
 
     NSGraphicsContext.restoreGraphicsState()
     guard let png = rep.representation(using: .png, properties: [:])
@@ -89,8 +77,8 @@ private func render(pixels: Int) throws -> Data {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count == 2 else {
-    fputs("usage: generate-app-icon.swift OUTPUT.icns\n", stderr)
+guard (2...3).contains(arguments.count) else {
+    fputs("usage: generate-app-icon.swift OUTPUT.icns [PREVIEW.png]\n", stderr)
     exit(2)
 }
 
@@ -121,3 +109,11 @@ try iconutil.run()
 iconutil.waitUntilExit()
 guard iconutil.terminationStatus == 0 else { exit(iconutil.terminationStatus) }
 print("Generated \(output.path)")
+
+if arguments.count == 3 {
+    let preview = URL(fileURLWithPath: arguments[2]).standardizedFileURL
+    try manager.createDirectory(at: preview.deletingLastPathComponent(),
+                                withIntermediateDirectories: true)
+    try render(pixels: 256).write(to: preview, options: .atomic)
+    print("Generated \(preview.path)")
+}

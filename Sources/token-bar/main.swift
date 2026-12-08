@@ -45,6 +45,8 @@ struct PanelPalette {
 
 enum PanelTheme: String, CaseIterable {
     case system
+    case sidecutLight = "sidecut-light"
+    case sidecutDark = "sidecut-dark"
     case catppuccinMocha = "catppuccin-mocha"
     case dracula
     case gruvboxDark = "gruvbox-dark"
@@ -59,6 +61,8 @@ enum PanelTheme: String, CaseIterable {
     var title: String {
         switch self {
         case .system: return "System"
+        case .sidecutLight: return "Sidecut Light"
+        case .sidecutDark: return "Sidecut Dark"
         case .catppuccinMocha: return "Catppuccin Mocha"
         case .dracula: return "Dracula"
         case .gruvboxDark: return "Gruvbox Dark"
@@ -80,6 +84,24 @@ enum PanelTheme: String, CaseIterable {
         muted: .tertiaryLabelColor,
         accent: .labelColor,
         border: .separatorColor
+    )
+    private static let sidecutLightPalette = PanelPalette(
+        background: .tokenBarRGB(0xf1f1f5),
+        surface: .tokenBarRGB(0xffffff),
+        primary: .tokenBarRGB(0x191622),
+        secondary: .tokenBarRGB(0x575262),
+        muted: .tokenBarRGB(0x675e75),
+        accent: .tokenBarRGB(0x6020cb),
+        border: .tokenBarRGB(0xd4cfdf)
+    )
+    private static let sidecutDarkPalette = PanelPalette(
+        background: .tokenBarRGB(0x201c2a),
+        surface: .tokenBarRGB(0x2d273b),
+        primary: .tokenBarRGB(0xfaf8ff),
+        secondary: .tokenBarRGB(0xc5bdd2),
+        muted: .tokenBarRGB(0xa79bb8),
+        accent: .tokenBarRGB(0xc4a5ff),
+        border: .tokenBarRGB(0x4c445d)
     )
     private static let catppuccinMochaPalette = PanelPalette(
         background: .tokenBarRGB(0x1e1e2e),
@@ -175,6 +197,8 @@ enum PanelTheme: String, CaseIterable {
     var palette: PanelPalette {
         switch self {
         case .system: return Self.systemPalette
+        case .sidecutLight: return Self.sidecutLightPalette
+        case .sidecutDark: return Self.sidecutDarkPalette
         case .catppuccinMocha: return Self.catppuccinMochaPalette
         case .dracula: return Self.draculaPalette
         case .gruvboxDark: return Self.gruvboxDarkPalette
@@ -196,7 +220,7 @@ enum PanelTheme: String, CaseIterable {
 
     var isLight: Bool {
         switch self {
-        case .catppuccinLatte, .githubLight, .gruvboxLight, .solarizedLight:
+        case .sidecutLight, .catppuccinLatte, .githubLight, .gruvboxLight, .solarizedLight:
             return true
         default:
             return false
@@ -209,6 +233,8 @@ enum PanelTheme: String, CaseIterable {
         guard self != .system else { return nil }
         return NSAppearance(named: isLight ? .aqua : .darkAqua)
     }
+
+    var usesSidecutBanner: Bool { self == .sidecutLight || self == .sidecutDark }
 
     static func load(from defaults: UserDefaults) -> PanelTheme {
         guard let rawValue = defaults.string(forKey: "theme"),
@@ -235,6 +261,46 @@ enum PanelTheme: String, CaseIterable {
         }
         image.isTemplate = false
         return image
+    }
+}
+
+final class SidecutBannerView: NSView {
+    init() {
+        super.init(frame: .zero)
+        let title = NSTextField(labelWithString: "Token Bar")
+        title.font = .systemFont(ofSize: 20, weight: .heavy)
+        title.textColor = .tokenBarRGB(0xffe078)
+        title.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(title)
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 42),
+            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -48),
+            title.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 2),
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).addClip()
+        let banner = NSBezierPath()
+        banner.move(to: CGPoint(x: bounds.minX, y: bounds.minY))
+        banner.line(to: CGPoint(x: bounds.maxX, y: bounds.minY + 7))
+        banner.line(to: CGPoint(x: bounds.maxX, y: bounds.maxY))
+        banner.line(to: CGPoint(x: bounds.minX, y: bounds.maxY))
+        banner.close()
+        NSColor.tokenBarRGB(0x5822c4).setFill()
+        banner.fill()
+
+        NSColor.tokenBarRGB(0xffcf40).setFill()
+        for (index, height) in [CGFloat(7), 12, 18].enumerated() {
+            let bar = NSRect(x: bounds.maxX - 35 + CGFloat(index) * 8,
+                             y: bounds.minY + 14, width: 5, height: height)
+            NSBezierPath(roundedRect: bar, xRadius: 1.5, yRadius: 1.5).fill()
+        }
     }
 }
 
@@ -2403,6 +2469,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             row.alignment = .centerY
             row.spacing = 5
             return row
+        }
+
+        if panelTheme.usesSidecutBanner {
+            let banner = SidecutBannerView()
+            panel.addArrangedSubview(banner)
+            banner.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 14).isActive = true
+            banner.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -14).isActive = true
+            panel.setCustomSpacing(8, after: banner)
         }
 
         let machineButton = NSButton(title: "\(selectedMachine?.host ?? "Main Machine") ▾",
