@@ -5,9 +5,8 @@
 
 <p align="center">
   <img src="docs/screenshot.png" width="425"
-    alt="Token Bar’s Sidecut Dark dashboard with a violet banner, spend chart, and per-model usage">
+    alt="Token Bar dashboard showing spend, token usage, cache hit rate, and per-model totals">
 </p>
-<p align="center"><a href="docs/screenshot-light.png">Preview Sidecut Light</a> · <a href="https://github.com/shrivara/sidecut-theme">About Sidecut</a></p>
 
 Token Bar tracks estimated spend, input and output tokens, and cache hit rate across AI coding tools.
 
@@ -47,9 +46,8 @@ released versions, not unreleased changes on `main`.
   and period range, or to quit.
 - Use **Period Range → Calendar** for the current week, month, or year, or
   **Relative** for the last 7 days, 30 days, or 12 months.
-- Use **Theme → System** (the default) to follow the macOS appearance, or
-  choose a built-in theme. **Sidecut Light** and **Sidecut Dark** give the
-  dashboard a violet banner and a matching spend chart.
+- Use **Theme → System** to follow the macOS appearance, or choose a built-in
+  light or dark theme.
 - Click the camera button to copy a dashboard screenshot to the clipboard.
 
 ### Animated cat
