@@ -8,37 +8,11 @@ to make merged features and fixes available to users.
 
 - **GitHub release** runs when a `vX.Y.Z` tag is pushed. It publishes a matching
   GitHub release with generated notes, but does not immediately update Homebrew.
-- **Daily pricing release** runs on a schedule or manual dispatch. If the
-  normalized pricing catalog changed, it bumps the patch version, tests and
-  builds the app, commits and tags the update, publishes a GitHub release, and
-  attempts to trigger Homebrew synchronization. If prices are unchanged, the
-  release job is skipped, even if `main` contains unreleased code changes.
 - **Sync token-bar**, in `shrivara/homebrew-tap`, runs on a daily schedule or
   manual dispatch. It updates the formula to the latest version tag and starts
   **Bottle** when a formula update or bottle build is needed.
 
-Automated pricing releases publish directly because tag pushes made with
-`GITHUB_TOKEN` do not trigger the **GitHub release** workflow.
-
-## Configure automatic Homebrew synchronization
-
-Create a fine-grained personal access token with access only to
-`shrivara/homebrew-tap` and **Actions: read and write** permission. Store it as an
-Actions secret in `shrivara/token-bar`:
-
-```sh
-gh secret set TAP_WORKFLOW_TOKEN --repo shrivara/token-bar
-```
-
-Enter the token at the hidden prompt, not as a command-line argument. Choose an
-expiration date and set a renewal reminder. Keep your normal `gh` login separate
-from this restricted automation token.
-
-This secret lets **Daily pricing release** dispatch the tap workflow. A missing
-secret skips immediate dispatch with a warning; an invalid or expired secret
-fails that step even if the release was already published. The tap's daily sync
-is a fallback. The built-in `GITHUB_TOKEN` is provided automatically and does
-not need to be stored as a repository secret.
+Prices update in the app, independently of app and Homebrew releases.
 
 ## Publish a feature or fix release
 
@@ -54,19 +28,17 @@ Start with a clean working tree and update `main`:
 git switch main
 git pull --ff-only
 git status --short
-gh run list --repo shrivara/token-bar --workflow daily-pricing.yml --limit 5
 ```
-
-Wait for any active pricing-release run to finish before choosing the version,
-then update `main` again if that run created a commit.
 
 A feature release can use the existing pricing snapshot. Refreshing it is
 optional; see [Updating prices](DEVELOPMENT.md#updating-prices).
 
-Bump the patch version in both `build.sh` and `Sources/token-bar/main.swift`:
+For a patch release, use the helper below. For a minor or major release, update
+both version strings in `build.sh` and the fallback version in
+`Sources/token-bar/main.swift` manually, then set `version` to the new version.
 
 ```sh
-version=$(./Scripts/bump-patch-version.sh)
+version=$(./Scripts/bump-patch-version.sh) # Patch releases only.
 tag="v${version}"
 git diff -- Sources/token-bar/main.swift build.sh
 ```
@@ -170,9 +142,8 @@ example, `tag=vX.Y.Z` and `version=X.Y.Z`, replacing `X.Y.Z` with the actual ver
     --title "$tag" --generate-notes --latest
   ```
 
-- If the release exists but tap dispatch failed, fix `TAP_WORKFLOW_TOKEN` if
-  necessary and run **Sync token-bar**. Do not rerun an old pricing-release job
-  just to retry the tap: it can bump another version or reuse an old catalog.
+- If the release exists but the formula has not updated, inspect the tap's
+  workflow and run **Sync token-bar** again if needed.
 
   ```sh
   gh workflow run sync-token-bar.yml --repo shrivara/homebrew-tap --ref main

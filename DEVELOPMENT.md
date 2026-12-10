@@ -129,7 +129,7 @@ The script normalizes upstream prices and includes experimental model modes
 with separate costs. It updates the snapshot but does not bump the app version,
 create a tag, or publish a release.
 
-The **Daily pricing release** workflow checks for catalog changes every day and
-publishes a patch release only when the snapshot differs. Feature releases do
-not require a pricing change. See [Releasing Token Bar](RELEASING.md) for both
-release paths and Homebrew synchronization.
+Token Bar downloads prices directly from models.dev at runtime, by default once
+per 24 hours. It caches the last valid download and falls back to the bundled
+snapshot when no valid cache is available. Refreshing the bundled snapshot is
+optional for app releases and keeps the offline fallback current.

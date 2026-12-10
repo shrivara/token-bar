@@ -11,6 +11,27 @@ final class AppPreferencesTests: XCTestCase {
         return defaults
     }
 
+    func testPricingUpdatesAreEnabledByDefaultAndDueOnceEvery24Hours() throws {
+        let defaults = try makeDefaults()
+        let now = Date()
+        XCTAssertTrue(AppPreferences.automaticPricingUpdatesEnabled(in: defaults))
+        XCTAssertTrue(AppPreferences.pricingUpdateIsDue(in: defaults, now: now))
+
+        defaults.set(now, forKey: AppPreferences.lastPricingAttemptKey)
+        XCTAssertFalse(AppPreferences.pricingUpdateIsDue(in: defaults, now: now.addingTimeInterval(86_399)))
+        XCTAssertTrue(AppPreferences.pricingUpdateIsDue(in: defaults, now: now.addingTimeInterval(86_400)))
+    }
+
+    func testPricingOptOutSuppressesAnOtherwiseDueUpdate() throws {
+        let defaults = try makeDefaults()
+        defaults.set(false, forKey: AppPreferences.automaticPricingUpdatesKey)
+        XCTAssertFalse(AppPreferences.automaticPricingUpdatesEnabled(in: defaults))
+        XCTAssertFalse(AppPreferences.pricingUpdateIsDue(in: defaults, now: Date()))
+
+        defaults.set(true, forKey: AppPreferences.automaticPricingUpdatesKey)
+        XCTAssertTrue(AppPreferences.pricingUpdateIsDue(in: defaults, now: Date()))
+    }
+
     func testAnimatedCatIsEnabledWhenPreferenceIsUnset() throws {
         let defaults = try makeDefaults()
 

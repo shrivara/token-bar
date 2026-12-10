@@ -63,11 +63,11 @@ public final class RemoteUsageCache {
         lastUpdated = Date()
     }
 
-    public func scan(since start: Date, buckets: BucketSpec?) -> [SourceStats] {
-        [scanClaudeCode(since: start, root: root.appendingPathComponent("claude"), buckets: buckets),
-         scanCodex(since: start, root: root.appendingPathComponent("codex"), buckets: buckets),
-         scanOpenCode(since: start, dbPath: root.appendingPathComponent("opencode.db"), buckets: buckets),
-         scanPi(since: start, root: root.appendingPathComponent("pi"), buckets: buckets)]
+    public func scan(since start: Date, buckets: BucketSpec?, catalog: PricingCatalog? = .bundled) -> [SourceStats] {
+        [scanClaudeCode(since: start, root: root.appendingPathComponent("claude"), buckets: buckets, catalog: catalog),
+         scanCodex(since: start, root: root.appendingPathComponent("codex"), buckets: buckets, catalog: catalog),
+         scanOpenCode(since: start, dbPath: root.appendingPathComponent("opencode.db"), buckets: buckets, catalog: catalog),
+         scanPi(since: start, root: root.appendingPathComponent("pi"), buckets: buckets, catalog: catalog)]
     }
 
     public func remove() throws {

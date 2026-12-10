@@ -8,7 +8,7 @@ import TokenBarCore
 // Shown in the right-click menu for debugging which build is running. The .app
 // reports its Info.plist version; the raw CLI/Homebrew binary has no Info.plist,
 // so fall back to this constant (bump it alongside build.sh on release).
-let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.8.139"
+let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.0"
 
 // Use the bundle identifier for preferences even when Homebrew launches the
 // raw executable (which otherwise writes to token-bar.plist). Preserve settings
@@ -1099,6 +1099,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return value
     }()
     var dailySpend: Double?
+    private let pricingStore = PricingCatalogStore()
+    private lazy var pricingSnapshot = pricingStore.cachedSnapshot()
+    private var pricingGeneration = 0
+    private var refreshingPricing = false
+    private var pricingRefreshFailed = false
+
     // Projects & Sessions remains experimental and opt-in.
     var showExperimentalAttribution = appDefaults.object(forKey: "showExperimentalAttribution") as? Bool ?? false
 
@@ -1198,9 +1204,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         refresh()
         startWatching()
         prewarmCaches()
+        refreshPricingIfDue()
         // Fallback: catches midnight rollover, missed events, and dirs created after launch
         timer = commonModesTimer(interval: 60, repeats: true) { [weak self] in
             self?.refresh()
+            self?.refreshPricingIfDue()
         }
     }
 
@@ -1209,6 +1217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // period is instant instead of paying the full disk read + parse.
     func prewarmCaches() {
         guard selectedMachine == nil else { return }
+        let downloadedPricing = pricingSnapshot?.catalog
         scanQueue.async { [weak self] in
             guard let self = self else { return }
             let cal = Calendar.current, now = Date()
@@ -1216,7 +1225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             let start = Period.year.start(cal: cal, now: now, rangeStyle: rangeStyle)
             let spec = Period.year.bucketSpec(start: start, cal: cal, now: now,
                                               rangeStyle: rangeStyle)
-            _ = self.scanAll(since: start, buckets: spec)
+            _ = self.scanAll(since: start, buckets: spec, catalog: downloadedPricing ?? .bundled)
         }
     }
 
@@ -1460,6 +1469,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let relativeRange = toggle(in: periodRangeMenu, "Relative",
                                    periodRangeStyle == .relative, #selector(useRelativeRange))
         relativeRange.toolTip = "Last 7 days, last 30 days, and last 12 months."
+
+        let pricingMenu = submenu("Pricing")
+        let automatic = toggle(in: pricingMenu, "Automatic Updates",
+                               AppPreferences.automaticPricingUpdatesEnabled(in: appDefaults),
+                               #selector(toggleAutomaticPricingUpdates))
+        automatic.toolTip = "Download prices from models.dev once every 24 hours while Token Bar is running."
+        let refreshPrices = NSMenuItem(title: "Refresh Now", action: #selector(refreshPricingNow), keyEquivalent: "")
+        refreshPrices.target = self
+        refreshPrices.isEnabled = !refreshingPricing
+        pricingMenu.addItem(refreshPrices)
+        pricingMenu.addItem(.separator())
+        let lastDownload = pricingSnapshot?.updatedAt?.formatted(date: .numeric, time: .shortened)
+            ?? (pricingSnapshot == nil ? "Never" : "Unknown")
+        pricingMenu.addItem(.sectionHeader(title: "Last Downloaded"))
+        pricingMenu.addItem(withTitle: lastDownload, action: nil, keyEquivalent: "").isEnabled = false
+        if refreshingPricing || pricingRefreshFailed {
+            let status = refreshingPricing ? "Refreshing…" : "Refresh failed"
+            pricingMenu.addItem(withTitle: status, action: nil, keyEquivalent: "").isEnabled = false
+        }
 
         menu.addItem(.separator())
         // Disabled version label helps identify the running build.
@@ -1788,11 +1816,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         refresh()
     }
 
-    func scanAll(since: Date, buckets: BucketSpec?) -> [SourceStats] {
-        [scanClaudeCode(since: since, buckets: buckets),
-         scanCodex(since: since, buckets: buckets),
-         scanOpenCode(since: since, buckets: buckets),
-         scanPi(since: since, buckets: buckets)]
+    @objc func toggleAutomaticPricingUpdates() {
+        let enabled = AppPreferences.automaticPricingUpdatesEnabled(in: appDefaults)
+        appDefaults.set(!enabled, forKey: AppPreferences.automaticPricingUpdatesKey)
+        refreshPricingIfDue()
+    }
+
+    func refreshPricingIfDue() {
+        guard AppPreferences.pricingUpdateIsDue(in: appDefaults, now: Date()) else { return }
+        refreshPricingNow()
+    }
+
+    @objc func refreshPricingNow() {
+        guard !refreshingPricing else { return }
+        refreshingPricing = true
+        // Record attempts, not only successes, to avoid retrying every minute while offline.
+        appDefaults.set(Date(), forKey: AppPreferences.lastPricingAttemptKey)
+        let store = pricingStore
+        Task { [weak self] in
+            let snapshot = try? await store.refresh()
+            self?.performOnMain { [weak self] in
+                guard let self else { return }
+                self.refreshingPricing = false
+                self.pricingRefreshFailed = snapshot == nil
+                if let snapshot {
+                    self.pricingSnapshot = snapshot
+                    self.pricingGeneration += 1
+                    self.refresh()
+                }
+            }
+        }
+    }
+
+    func scanAll(since: Date, buckets: BucketSpec?, catalog: PricingCatalog?) -> [SourceStats] {
+        [scanClaudeCode(since: since, buckets: buckets, catalog: catalog),
+         scanCodex(since: since, buckets: buckets, catalog: catalog),
+         scanOpenCode(since: since, buckets: buckets, catalog: catalog),
+         scanPi(since: since, buckets: buckets, catalog: catalog)]
     }
 
     // Scans run on a background queue (a year-view scan reads every log file;
@@ -1812,6 +1872,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let rangeStyle = periodRangeStyle
         let machine = selectedMachine
         let generation = machineGeneration
+        let pricingGeneration = self.pricingGeneration
+        let downloadedPricing = pricingSnapshot?.catalog
         let trackDailySpend = catPeekLimit != nil
         let periodStart = period.start(cal: cal, now: now, rangeStyle: rangeStyle)
         let periodSpec = period.bucketSpec(start: periodStart, cal: cal, now: now,
@@ -1826,6 +1888,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         (machine == nil ? scanQueue : remoteScanQueue).async { [weak self] in
             guard let self = self else { return }
+            let catalog = downloadedPricing ?? PricingCatalog.bundled
             var sources: [SourceStats] = []
             var connectionError: String?
             var updated: Date?
@@ -1842,10 +1905,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                     }
                     connectionError = self.remoteErrors[machine.id]
                     updated = cache.lastUpdated
-                    if updated != nil { sources = cache.scan(since: periodStart, buckets: spec) }
+                    if updated != nil { sources = cache.scan(since: periodStart, buckets: spec, catalog: catalog) }
                 } catch { connectionError = error.localizedDescription }
             } else {
-                sources = self.scanAll(since: periodStart, buckets: spec)
+                sources = self.scanAll(since: periodStart, buckets: spec, catalog: catalog)
             }
             var total = Agg()
             for s in sources { total.add(s.agg) }
@@ -1865,9 +1928,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
             self.performOnMain {
                 guard generation == self.machineGeneration else { return }
-                // A period or range style can change while its previous scan
-                // is in flight. Never render stale rows under the new selection.
-                if period == self.period, rangeStyle == self.periodRangeStyle {
+                // The period, range style, or prices can change during a scan.
+                if period == self.period, rangeStyle == self.periodRangeStyle,
+                   pricingGeneration == self.pricingGeneration {
                     self.remoteError = connectionError
                     self.remoteUpdated = updated
                     self.latestPanelData = (period, rangeStyle, total, sources)

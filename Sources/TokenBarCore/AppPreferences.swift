@@ -8,6 +8,19 @@ public enum AppPreferences {
         defaults.object(forKey: animatedCatKey) as? Bool ?? true
     }
 
+    public static let automaticPricingUpdatesKey = "automaticPricingUpdates"
+    public static let lastPricingAttemptKey = "lastPricingAttempt"
+
+    public static func automaticPricingUpdatesEnabled(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: automaticPricingUpdatesKey) as? Bool ?? true
+    }
+
+    public static func pricingUpdateIsDue(in defaults: UserDefaults, now: Date) -> Bool {
+        guard automaticPricingUpdatesEnabled(in: defaults) else { return false }
+        guard let lastAttempt = defaults.object(forKey: lastPricingAttemptKey) as? Date else { return true }
+        return now.timeIntervalSince(lastAttempt) >= 86_400
+    }
+
     // Older Homebrew installs stored preferences under the raw executable's name.
     // Only fill missing values; a saved false in the canonical suite must win.
     public static func migrateLegacyValues(from legacy: UserDefaults?, to defaults: UserDefaults) {

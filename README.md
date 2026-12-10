@@ -116,8 +116,14 @@ local cache; this does not delete history on the remote host.
 ## Pricing and privacy
 
 - Spend is estimated API-equivalent cost in USD, not your subscription bill.
-- Rates come from a bundled [models.dev](https://models.dev/) snapshot, including
-  mode-specific prices such as `-fast`. Token Bar does not fetch live prices.
+- Token Bar ships with a [models.dev](https://models.dev/) pricing snapshot,
+  including mode-specific prices such as `-fast`. By default, it downloads fresh
+  prices once every 24 hours while running. If a download fails, it keeps the
+  last downloaded prices or uses the bundled snapshot.
+- Right-click the menu-bar item and choose **Pricing → Refresh Now** to update
+  immediately, or uncheck **Pricing → Automatic Updates** to stop automatic
+  downloads. Manual refresh still works with automatic updates off. The Pricing
+  menu shows when the last successful download finished.
 - Provider and model fallback matches are estimates marked `~`. Models with no
   matching price contribute `$0` and are also marked `~`; this does not mean the
   provider charges nothing for them.
