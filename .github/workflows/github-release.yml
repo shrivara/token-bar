@@ -6,24 +6,43 @@ on:
       - "v*.*.*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
   release:
+    needs: desktop
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop
+      - run: sha256sum --check SHA256SUMS
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "GitHub Release $TAG already exists."
+          assets=(TokenBar-linux-x64.tar.gz TokenBar-windows-x64.zip SHA256SUMS)
+          if release=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft 2>/dev/null); then
+            if jq -e '.isDraft' <<<"$release" >/dev/null; then
+              echo 'A draft already exists. Review it before publishing.' >&2
+              exit 1
+            fi
+            for asset in "${assets[@]}"; do
+              if ! jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' <<<"$release" >/dev/null; then
+                gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+                break
+              fi
+            done
             exit 0
           fi
 
-          gh release create "$TAG" \
+          gh release create "$TAG" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "$TAG" \

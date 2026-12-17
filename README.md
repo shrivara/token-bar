@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/app-icon.png" width="80" height="80" alt=""></p>
 <h1 align="center">Token Bar</h1>
-<p align="center">AI usage at a glance, right in your Mac’s menu bar.</p>
-<p align="center"><a href="#homebrew">Install</a> · <a href="#using-token-bar">Usage</a> · <a href="#supported-tools">Supported tools</a> · <a href="#pricing-and-privacy">Privacy</a></p>
+<p align="center">AI usage at a glance in your Mac’s menu bar or Linux and Windows system tray.</p>
+<p align="center"><a href="#homebrew">macOS</a> · <a href="#linux-and-windows">Linux and Windows</a> · <a href="#using-token-bar">Usage</a> · <a href="#supported-tools">Supported tools</a> · <a href="#pricing-and-privacy">Privacy</a></p>
 
 <p align="center">
   <picture>
@@ -14,6 +14,32 @@
 
 Token Bar tracks estimated spend, input and output tokens, and cache hit rate across AI coding tools.
 
+## Linux and Windows
+
+Download the **x64** archive for your system and `SHA256SUMS` from the
+[GitHub release](https://github.com/shrivara/token-bar/releases/latest). These are
+unsigned, portable builds. Extract the whole folder, not just the executable.
+
+- **Windows:** Compare `Get-FileHash .\TokenBar-windows-x64.zip` in PowerShell
+  with `SHA256SUMS`. Extract the ZIP and open `TokenBar.exe`.
+- **Linux:** On a glibc desktop with GTK and Chromium sandbox support, run:
+
+  ```sh
+  sha256sum --check --ignore-missing SHA256SUMS
+  tar -xzf TokenBar-linux-x64.tar.gz
+  ./TokenBar-linux-x64/token-bar
+  ```
+
+The dashboard shows local spend, tokens, cache hits, a spend graph and model
+breakdowns for all four [supported tools](#supported-tools). Select a period or
+switch to rolling ranges. It refreshes every minute. Closing the window hides it;
+use the tray menu or launch the app again to reopen it. Some Linux desktops need
+an AppIndicator extension to show tray icons. Choose **Quit Token Bar** to exit.
+
+These builds use bundled prices and do not perform network updates. To upgrade,
+quit and extract a new release. The Homebrew, settings, SSH, project/session,
+and animation features described below are macOS-only.
+
 ## Homebrew
 
 ### Install
@@ -25,7 +51,7 @@ brew services start token-bar
 
 The service starts Token Bar now and at login.
 
-Token Bar supports **macOS 14 and later**. Homebrew uses a compatible prebuilt
+The Mac app supports **macOS 14 and later**. Homebrew uses a compatible prebuilt
 bottle when available; otherwise, it builds from source, which requires the
 Xcode Command Line Tools.
 
@@ -43,6 +69,8 @@ Right-click the menu bar item to check the running version. Homebrew installs
 released versions, not unreleased changes on `main`.
 
 ## Using Token Bar
+
+### macOS menu bar
 
 - **Left-click** the menu bar item to open the dashboard. Choose a day, week,
   month, or year view to see totals, a spend graph, and per-model usage.
@@ -75,8 +103,8 @@ This feature is available only for **Main Machine**, not SSH machines.
 
 ## Supported tools
 
-Token Bar reads these paths in the user's home directory, either on this Mac
-or on the selected SSH host:
+Token Bar reads these paths in your home directory (`%USERPROFILE%` on Windows)
+or, on macOS, on the selected SSH host:
 
 | Tool | History location |
 | --- | --- |
@@ -85,7 +113,7 @@ or on the selected SSH host:
 | [OpenCode](https://opencode.ai) (1.x and 2.x) | `~/.local/share/opencode/opencode.db` |
 | [pi](https://github.com/earendil-works/pi) | `~/.pi/agent/sessions/**/*.jsonl` |
 
-Local history is watched for changes, with a 60-second fallback refresh. Custom
+On macOS, local history is watched for changes, with a 60-second fallback refresh. Custom
 history directories are not currently configurable in Token Bar.
 
 ## Remote machines
@@ -117,7 +145,7 @@ local cache; this does not delete history on the remote host.
 
 - Spend is estimated API-equivalent cost in USD, not your subscription bill.
 - Token Bar ships with a [models.dev](https://models.dev/) pricing snapshot,
-  including mode-specific prices such as `-fast`. By default, it downloads fresh
+  including mode-specific prices such as `-fast`. By default, the Mac app downloads fresh
   prices once every 24 hours while running. If a download fails, it keeps the
   last downloaded prices or uses the bundled snapshot.
 - Right-click the menu-bar item and choose **Pricing → Refresh Now** to update

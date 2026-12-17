@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>Token Bar</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="dashboard.js"></script>
+</head>
+<body>
+  <header><strong>Local usage</strong><span id="status" role="status">Scanning…</span><button id="refresh">Refresh</button></header>
+  <nav aria-label="Usage period">
+    <button>Day</button><button>Week</button><button>Month</button><button>Year</button>
+  </nav>
+  <label><input type="checkbox" id="rolling"> Rolling weeks, months and years</label>
+  <section>
+    <div>Est. spend<b id="cost"></b></div><div>Input<b id="input"></b></div>
+    <div>Output<b id="output"></b></div><div>Cache hit<b id="hit"></b></div>
+  </section>
+  <div id="chart" aria-label="Spend over time"></div>
+  <div id="axis"></div>
+  <p id="warning" role="alert"></p>
+  <table>
+    <thead><tr><th>Model</th><th>Input</th><th>Output</th><th>Hit</th><th>Spend</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p id="empty" hidden>No usage found for this period.</p>
+  <p id="estimate" hidden>~ Approximate price. Unpriced usage counts as $0.</p>
+  <footer>Bundled prices · USD<button id="quit">Quit Token Bar</button></footer>
+</body>
+</html>

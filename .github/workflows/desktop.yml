@@ -1,0 +1,65 @@
+name: Desktop binaries
+
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - Desktop/**
+      - Tests/Desktop/**
+      - Scripts/build-desktop.sh
+      - Sources/TokenBarCore/Resources/**
+      - .github/workflows/desktop.yml
+      - .github/workflows/github-release.yml
+      - docs/app-icon.png
+      - build.sh
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node --test Tests/Desktop/usage.test.js
+      - run: ./Scripts/build-desktop.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            .build/desktop/TokenBar-linux-x64.tar.gz
+            .build/desktop/TokenBar-windows-x64.zip
+            .build/desktop/SHA256SUMS
+
+  smoke:
+    needs: package
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop
+      - run: sha256sum --check SHA256SUMS
+        shell: bash
+      - if: runner.os == 'Linux'
+        run: |
+          tar xzf TokenBar-linux-x64.tar.gz
+          cd TokenBar-linux-x64
+          # Ubuntu restricts unprivileged user namespaces; use Chromium's sandbox helper.
+          sudo chown root:root chrome-sandbox
+          sudo chmod 4755 chrome-sandbox
+          xvfb-run -a ./token-bar --smoke-test
+      - if: runner.os == 'Windows'
+        run: |
+          Expand-Archive TokenBar-windows-x64.zip -DestinationPath .
+          $app = Start-Process .\TokenBar-windows-x64\TokenBar.exe -ArgumentList '--smoke-test' -Wait -PassThru
+          exit $app.ExitCode

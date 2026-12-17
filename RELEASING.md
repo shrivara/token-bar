@@ -6,8 +6,10 @@ to make merged features and fixes available to users.
 
 ## Release workflows
 
-- **GitHub release** runs when a `vX.Y.Z` tag is pushed. It publishes a matching
-  GitHub release with generated notes, but does not immediately update Homebrew.
+- **GitHub release** runs when a `vX.Y.Z` tag is pushed. It builds the Linux
+  and Windows archives and smoke-tests each on its native OS before publishing
+  generated notes, `TokenBar-linux-x64.tar.gz`, `TokenBar-windows-x64.zip`, and
+  `SHA256SUMS` together. This does not immediately update Homebrew.
 - **Sync token-bar**, in `shrivara/homebrew-tap`, runs on a daily schedule or
   manual dispatch. It updates the formula to the latest version tag and starts
   **Bottle** when a formula update or bottle build is needed.
@@ -135,12 +137,10 @@ Set `tag` and `version` to that release before using the commands below (for
 example, `tag=vX.Y.Z` and `version=X.Y.Z`, replacing `X.Y.Z` with the actual version).
 
 - If tests passed and the tag exists but the GitHub release was not published,
-  inspect the failed workflow before retrying. You can publish it manually:
-
-  ```sh
-  gh release create "$tag" --repo shrivara/token-bar --verify-tag \
-    --title "$tag" --generate-notes --latest
-  ```
+  inspect the failed workflow before retrying. If a draft remains after a failed
+  upload, review it and remove the incomplete draft without deleting the tag.
+  Rerun **GitHub release** so both tested archives and their matching checksums
+  are published together. Avoid publishing a source-only release.
 
 - If the release exists but the formula has not updated, inspect the tap's
   workflow and run **Sync token-bar** again if needed.

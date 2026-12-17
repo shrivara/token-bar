@@ -1,6 +1,27 @@
 # Development
 
-## Requirements
+## Linux and Windows desktop builds
+
+`Desktop/` is an Electron tray client. Its scanner runs in a worker and uses
+Node's built-in SQLite support. Keep `Desktop/usage.js` aligned with the Swift
+scanners and pricing rules. Both clients use the same checked-in pricing file.
+
+From the repository root on Linux or macOS, with Node.js 26 for tests and
+Bash, curl, shasum, unzip, zip and tar for packaging:
+
+```sh
+node --test Tests/Desktop/usage.test.js
+./Scripts/build-desktop.sh
+```
+
+The script verifies pinned Electron downloads and builds both x64 archives in
+`.build/desktop/` along with `SHA256SUMS`. No npm install or target toolchain
+is needed. To update Electron, update the version and both hashes from the
+upstream `SHASUMS256.txt`. Launch an extracted executable with `--smoke-test`
+to verify that the tray, worker, catalog and dashboard initialize with an empty
+history without scanning your own sessions.
+
+## macOS requirements
 
 - macOS 14 or later and a Swift 5.9 or newer toolchain from Xcode or the Xcode
   Command Line Tools.
